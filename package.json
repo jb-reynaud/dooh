@@ -1,0 +1,25 @@
+{
+  "name": "dooh",
+  "version": "1.0.0",
+  "description": "Digital Out-of-Home Platform",
+  "private": true,
+  "scripts": {
+    "prepare": "husky",
+    "test:backend": "cd backend && pytest -v",
+    "test:frontend": "cd frontend && npm run lint",
+    "lint:backend": "cd backend && pytest --collect-only",
+    "lint:frontend": "cd frontend && npm run lint"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^15.3.0"
+  },
+  "lint-staged": {
+    "backend/**/*.py": [
+      "cd backend && pytest --collect-only -q"
+    ],
+    "frontend/**/*.{js,jsx}": [
+      "cd frontend && npm run lint --fix"
+    ]
+  }
+}

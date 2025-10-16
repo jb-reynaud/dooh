@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Run lint-staged
+npx lint-staged
+
+# Run backend tests on changed files
+if git diff --cached --name-only | grep -q '^backend/.*\.py$'; then
+  echo "🧪 Running backend tests..."
+  cd backend && pytest -v || exit 1
+fi
+
+# Run frontend linting on changed files
+if git diff --cached --name-only | grep -q '^frontend/.*\.\(js\|jsx\)$'; then
+  echo "🎨 Running frontend lint..."
+  cd frontend && npm run lint || exit 1
+fi
