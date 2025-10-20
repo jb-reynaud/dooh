@@ -2,29 +2,35 @@
 Pytest configuration and fixtures for testing.
 """
 
+import os
 import pytest
+
+# Set TESTING environment variable before any imports
+os.environ['TESTING'] = '1'
+
 from app import app as flask_app
-from database import SessionLocal, engine
+from database import configure_db, get_session_factory
 from models import Base
 
 
-@pytest.fixture
+@pytest.fixture(scope='function')
 def app():
     """Create and configure a new app instance for each test."""
+    # Configure test database (SQLite in-memory)
+    test_engine = configure_db("sqlite:///:memory:")
+
+    # Configure Flask app
     flask_app.config.update({
         "TESTING": True,
-        "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",  # Use in-memory database for tests
     })
 
     # Create tables
-    with flask_app.app_context():
-        Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=test_engine)
 
     yield flask_app
 
-    # Cleanup
-    with flask_app.app_context():
-        Base.metadata.drop_all(bind=engine)
+    # Cleanup - drop all tables
+    Base.metadata.drop_all(bind=test_engine)
 
 
 @pytest.fixture
@@ -41,13 +47,20 @@ def runner(app):
 
 @pytest.fixture
 def db(app):
-    """Database session for tests."""
+    """Database session for tests with transaction rollback."""
+    from database import get_engine
+
+    engine = get_engine()
     connection = engine.connect()
     transaction = connection.begin()
-    session = SessionLocal(bind=connection)
+
+    # Create session bound to this connection
+    SessionFactory = get_session_factory()
+    session = SessionFactory(bind=connection)
 
     yield session
 
+    # Rollback transaction and close connection
     session.close()
     transaction.rollback()
     connection.close()

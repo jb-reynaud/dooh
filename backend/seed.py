@@ -108,7 +108,6 @@ def create_campaigns(db, users, doohs, count=25):
         campaign = Campaign(
             asset_url=asset_url,
             duration=duration,
-            order=i,  # Sequential order
             creator_id=creator.id,
             created_at=created_date,
         )
@@ -190,7 +189,6 @@ def print_summary(users, doohs, campaigns, db):
     if campaigns:
         print(f"   Asset URL: {campaigns[0].asset_url}")
         print(f"   Duration: {campaigns[0].duration}s" if campaigns[0].duration else "   Duration: Not set")
-        print(f"   Order: {campaigns[0].order}")
         print(f"   Associated DOOHs: {len(campaigns[0].doohs)}")
 
 
