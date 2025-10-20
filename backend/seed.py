@@ -99,8 +99,8 @@ def create_campaigns(db, users, doohs, count=25):
         # Each campaign gets a unique random image
         asset_url = f"https://picsum.photos/1920/1080?random={i+1}"
 
-        # Random duration between 10-30 seconds
-        duration = random.choice([10, 15, 20, 25, 30])
+        # Random duration between 5-20 secondsun
+        duration = random.choice([5, 10, 15, 20])
 
         creator = random.choice(users)
         created_date = fake.date_time_between(start_date=creator.created_at, end_date='now')

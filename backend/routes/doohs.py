@@ -1,7 +1,8 @@
 from flask import request
 from flask_restx import Namespace, Resource, fields
 from datetime import datetime
-from models import Dooh, User
+from sqlalchemy import select
+from models import Dooh, User, Campaign, campaign_dooh_association
 from database import SessionLocal
 
 # Create namespace
@@ -23,6 +24,16 @@ dooh_input = api.model('DoohInput', {
 
 dooh_update = api.model('DoohUpdate', {
     'name': fields.String(description='Display name')
+})
+
+campaign_with_order_model = api.model('CampaignWithOrder', {
+    'id': fields.Integer(readonly=True, description='Campaign ID'),
+    'asset_url': fields.String(description='Asset URL'),
+    'duration': fields.Integer(description='Duration in seconds'),
+    'order': fields.Integer(description='Display order'),
+    'creator_id': fields.Integer(description='Creator user ID'),
+    'created_at': fields.DateTime(readonly=True, description='Creation date'),
+    'updated_at': fields.DateTime(readonly=True, description='Last update date')
 })
 
 
@@ -139,6 +150,49 @@ class DoohResource(Resource):
             db.commit()
 
             return {'message': 'Dooh deleted successfully'}, 200
+
+        finally:
+            db.close()
+
+
+@api.route('/<int:dooh_id>/campaigns')
+@api.param('dooh_id', 'DOOH identifier')
+@api.response(404, 'DOOH not found')
+class DoohCampaigns(Resource):
+    @api.doc('get_dooh_campaigns')
+    @api.marshal_list_with(campaign_with_order_model)
+    def get(self, dooh_id):
+        """Get all campaigns for a DOOH display, sorted by order"""
+        db = SessionLocal()
+        try:
+            # Check if DOOH exists
+            dooh = db.query(Dooh).filter(Dooh.id == dooh_id).first()
+            if not dooh:
+                api.abort(404, 'Dooh not found')
+
+            # Get campaigns with order from association table
+            stmt = select(
+                Campaign,
+                campaign_dooh_association.c.order
+            ).join(
+                campaign_dooh_association,
+                Campaign.id == campaign_dooh_association.c.campaign_id
+            ).where(
+                campaign_dooh_association.c.dooh_id == dooh_id
+            ).order_by(
+                campaign_dooh_association.c.order.asc()
+            )
+
+            results = db.execute(stmt).all()
+
+            # Build response with campaign data + order
+            campaigns = []
+            for campaign, order in results:
+                campaign_dict = campaign.to_dict()
+                campaign_dict['order'] = order
+                campaigns.append(campaign_dict)
+
+            return campaigns
 
         finally:
             db.close()
