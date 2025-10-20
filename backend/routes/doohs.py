@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import select
 from models import Dooh, User, Campaign, campaign_dooh_association
 from database import SessionLocal
+from auth import require_auth
 
 # Create namespace
 api = Namespace('doohs', description='DOOH display management operations')
@@ -58,10 +59,11 @@ class DoohList(Resource):
         finally:
             db.close()
 
-    @api.doc('create_dooh', responses={201: 'Created', 400: 'Validation error', 404: 'Creator not found'})
+    @api.doc('create_dooh', responses={201: 'Created', 400: 'Validation error', 404: 'Creator not found'}, security='Bearer')
     @api.expect(dooh_input)
     @api.marshal_with(dooh_model, code=201)
-    def post(self):
+    @require_auth
+    def post(self, current_user):
         """Create a new DOOH display"""
         db = SessionLocal()
         try:
@@ -110,10 +112,11 @@ class DoohResource(Resource):
         finally:
             db.close()
 
-    @api.doc('update_dooh', responses={200: 'Success', 404: 'DOOH not found'})
+    @api.doc('update_dooh', responses={200: 'Success', 404: 'DOOH not found'}, security='Bearer')
     @api.expect(dooh_update)
     @api.marshal_with(dooh_model)
-    def put(self, dooh_id):
+    @require_auth
+    def put(self, dooh_id, current_user):
         """Update a DOOH display"""
         db = SessionLocal()
         try:
@@ -137,8 +140,9 @@ class DoohResource(Resource):
         finally:
             db.close()
 
-    @api.doc('delete_dooh', responses={200: 'Success', 404: 'DOOH not found'})
-    def delete(self, dooh_id):
+    @api.doc('delete_dooh', responses={200: 'Success', 404: 'DOOH not found'}, security='Bearer')
+    @require_auth
+    def delete(self, dooh_id, current_user):
         """Delete a DOOH display"""
         db = SessionLocal()
         try:

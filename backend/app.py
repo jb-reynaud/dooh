@@ -32,10 +32,12 @@ api = Api(
 from routes.users import api as users_ns
 from routes.doohs import api as doohs_ns
 from routes.campaigns import api as campaigns_ns
+from routes.auth import api as auth_ns
 
 api.add_namespace(users_ns, path='/users')
 api.add_namespace(doohs_ns, path='/doohs')
 api.add_namespace(campaigns_ns, path='/campaigns')
+api.add_namespace(auth_ns, path='/auth')
 
 
 # Health check endpoint (outside of Swagger)

@@ -64,3 +64,35 @@ def db(app):
     session.close()
     transaction.rollback()
     connection.close()
+
+
+@pytest.fixture
+def auth_headers(client, db):
+    """Get authentication headers for testing protected routes."""
+    import json
+    import uuid
+    from models import User, UserRole
+    from auth import hash_password
+
+    # Create test user with password using unique ID
+    unique_id = str(uuid.uuid4())[:8]
+    email = f'testauth_{unique_id}@example.com'
+    user = User(
+        pseudo=f'testauth_{unique_id}',
+        email=email,
+        password_hash=hash_password('password123'),
+        role=UserRole.USER
+    )
+    db.add(user)
+    db.commit()
+
+    # Login to get token
+    response = client.post('/api/v1/auth/login',
+                           data=json.dumps({
+                               'email': email,
+                               'password': 'password123'
+                           }),
+                           content_type='application/json')
+    token = json.loads(response.data)['token']
+
+    return {'Authorization': f'Bearer {token}'}

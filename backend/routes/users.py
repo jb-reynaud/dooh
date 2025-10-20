@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from datetime import datetime
 from models import User, UserRole
 from database import SessionLocal
+from auth import require_auth, hash_password
 
 # Create namespace
 api = Namespace('users', description='User management operations')
@@ -58,10 +59,11 @@ class UserList(Resource):
         finally:
             db.close()
 
-    @api.doc('create_user', responses={201: 'Created', 400: 'Validation error', 409: 'Conflict (duplicate)'})
+    @api.doc('create_user', responses={201: 'Created', 400: 'Validation error', 409: 'Conflict (duplicate)'}, security='Bearer')
     @api.expect(user_input)
     @api.marshal_with(user_model, code=201)
-    def post(self):
+    @require_auth
+    def post(self, current_user):
         """Create a new user"""
         db = SessionLocal()
         try:
@@ -82,9 +84,13 @@ class UserList(Resource):
                 except ValueError:
                     api.abort(400, f'Invalid role: {data["role"]}')
 
+            # Use provided password or generate a default one
+            password = data.get('password', 'changeme123')
+
             user = User(
                 pseudo=data['pseudo'],
                 email=data['email'],
+                password_hash=hash_password(password),
                 role=role
             )
 
@@ -123,10 +129,11 @@ class UserResource(Resource):
         finally:
             db.close()
 
-    @api.doc('update_user', responses={200: 'Success', 404: 'User not found', 409: 'Conflict'})
+    @api.doc('update_user', responses={200: 'Success', 404: 'User not found', 409: 'Conflict'}, security='Bearer')
     @api.expect(user_update)
     @api.marshal_with(user_model)
-    def put(self, user_id):
+    @require_auth
+    def put(self, user_id, current_user):
         """Update a user"""
         db = SessionLocal()
         try:
@@ -173,8 +180,9 @@ class UserResource(Resource):
         finally:
             db.close()
 
-    @api.doc('delete_user', responses={200: 'Success', 404: 'User not found'})
-    def delete(self, user_id):
+    @api.doc('delete_user', responses={200: 'Success', 404: 'User not found'}, security='Bearer')
+    @require_auth
+    def delete(self, user_id, current_user):
         """Delete a user"""
         db = SessionLocal()
         try:
@@ -194,9 +202,10 @@ class UserResource(Resource):
 @api.route('/<int:user_id>/connexion')
 @api.param('user_id', 'User identifier')
 class UserConnexion(Resource):
-    @api.doc('update_connexion', responses={200: 'Success', 404: 'User not found'})
+    @api.doc('update_connexion', responses={200: 'Success', 404: 'User not found'}, security='Bearer')
     @api.marshal_with(user_model)
-    def post(self, user_id):
+    @require_auth
+    def post(self, user_id, current_user):
         """Update user's last connexion date to now"""
         db = SessionLocal()
         try:

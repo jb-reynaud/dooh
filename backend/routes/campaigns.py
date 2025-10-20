@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import insert, delete
 from models import Campaign, User, Dooh, campaign_dooh_association
 from database import SessionLocal
+from auth import require_auth
 
 # Create namespace
 api = Namespace('campaigns', description='Campaign management operations')
@@ -55,10 +56,11 @@ class CampaignList(Resource):
         finally:
             db.close()
 
-    @api.doc('create_campaign', responses={201: 'Created', 400: 'Validation error', 404: 'Creator not found'})
+    @api.doc('create_campaign', responses={201: 'Created', 400: 'Validation error', 404: 'Creator not found'}, security='Bearer')
     @api.expect(campaign_input)
     @api.marshal_with(campaign_model, code=201)
-    def post(self):
+    @require_auth
+    def post(self, current_user):
         """Create a new campaign"""
         db = SessionLocal()
         try:
@@ -108,10 +110,11 @@ class CampaignResource(Resource):
         finally:
             db.close()
 
-    @api.doc('update_campaign', responses={200: 'Success', 404: 'Campaign not found'})
+    @api.doc('update_campaign', responses={200: 'Success', 404: 'Campaign not found'}, security='Bearer')
     @api.expect(campaign_update)
     @api.marshal_with(campaign_model)
-    def put(self, campaign_id):
+    @require_auth
+    def put(self, campaign_id, current_user):
         """Update a campaign"""
         db = SessionLocal()
         try:
@@ -137,8 +140,9 @@ class CampaignResource(Resource):
         finally:
             db.close()
 
-    @api.doc('delete_campaign', responses={200: 'Success', 404: 'Campaign not found'})
-    def delete(self, campaign_id):
+    @api.doc('delete_campaign', responses={200: 'Success', 404: 'Campaign not found'}, security='Bearer')
+    @require_auth
+    def delete(self, campaign_id, current_user):
         """Delete a campaign"""
         db = SessionLocal()
         try:
@@ -160,9 +164,10 @@ class CampaignResource(Resource):
 @api.param('dooh_id', 'DOOH identifier')
 class CampaignDoohAssociation(Resource):
     @api.doc('add_dooh_to_campaign',
-             responses={200: 'Success', 404: 'Not found', 409: 'Already associated'})
+             responses={200: 'Success', 404: 'Not found', 409: 'Already associated'}, security='Bearer')
     @api.expect(dooh_association_input)
-    def post(self, campaign_id, dooh_id):
+    @require_auth
+    def post(self, campaign_id, dooh_id, current_user):
         """Associate a DOOH with a campaign"""
         db = SessionLocal()
         try:
@@ -197,8 +202,9 @@ class CampaignDoohAssociation(Resource):
             db.close()
 
     @api.doc('remove_dooh_from_campaign',
-             responses={200: 'Success', 404: 'Not found'})
-    def delete(self, campaign_id, dooh_id):
+             responses={200: 'Success', 404: 'Not found'}, security='Bearer')
+    @require_auth
+    def delete(self, campaign_id, dooh_id, current_user):
         """Remove a DOOH from a campaign"""
         db = SessionLocal()
         try:
@@ -229,9 +235,10 @@ class CampaignDoohAssociation(Resource):
             db.close()
 
     @api.doc('update_dooh_campaign_order',
-             responses={200: 'Success', 404: 'Not found'})
+             responses={200: 'Success', 404: 'Not found'}, security='Bearer')
     @api.expect(dooh_association_input)
-    def put(self, campaign_id, dooh_id):
+    @require_auth
+    def put(self, campaign_id, dooh_id, current_user):
         """Update the order of a DOOH for a campaign"""
         db = SessionLocal()
         try:

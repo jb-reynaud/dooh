@@ -43,7 +43,7 @@ def test_get_doohs_filter_by_creator(client, db):
     assert response.json[0]['creator_id'] == user1.id
 
 
-def test_create_dooh_success(client, db):
+def test_create_dooh_success(client, db, auth_headers):
     """Test POST /api/v1/doohs creates a dooh"""
     user = create_user(db)
 
@@ -52,7 +52,7 @@ def test_create_dooh_success(client, db):
         'creator_id': user.id
     }
 
-    response = client.post('/api/v1/doohs', json=data)
+    response = client.post('/api/v1/doohs', json=data, headers=auth_headers)
     assert response.status_code == 201
     assert response.json['name'] == 'New DOOH Display'
     assert response.json['creator_id'] == user.id
@@ -60,25 +60,25 @@ def test_create_dooh_success(client, db):
     assert 'created_at' in response.json
 
 
-def test_create_dooh_missing_field(client, db):
+def test_create_dooh_missing_field(client, db, auth_headers):
     """Test POST /api/v1/doohs with missing required field"""
     data = {
         'name': 'New DOOH'
         # Missing creator_id
     }
 
-    response = client.post('/api/v1/doohs', json=data)
+    response = client.post('/api/v1/doohs', json=data, headers=auth_headers)
     assert response.status_code == 400
 
 
-def test_create_dooh_invalid_creator(client, db):
+def test_create_dooh_invalid_creator(client, db, auth_headers):
     """Test POST /api/v1/doohs with non-existent creator"""
     data = {
         'name': 'New DOOH',
         'creator_id': 9999
     }
 
-    response = client.post('/api/v1/doohs', json=data)
+    response = client.post('/api/v1/doohs', json=data, headers=auth_headers)
     assert response.status_code == 404
 
 
@@ -99,7 +99,7 @@ def test_get_dooh_not_found(client, db):
     assert response.status_code == 404
 
 
-def test_update_dooh(client, db):
+def test_update_dooh(client, db, auth_headers):
     """Test PUT /api/v1/doohs/{id}"""
     user = create_user(db)
     dooh = create_dooh(db, creator=user, name='Old Name')
@@ -108,24 +108,24 @@ def test_update_dooh(client, db):
         'name': 'Updated Name'
     }
 
-    response = client.put(f'/api/v1/doohs/{dooh.id}', json=data)
+    response = client.put(f'/api/v1/doohs/{dooh.id}', json=data, headers=auth_headers)
     assert response.status_code == 200
     assert response.json['name'] == 'Updated Name'
 
 
-def test_update_dooh_not_found(client, db):
+def test_update_dooh_not_found(client, db, auth_headers):
     """Test PUT /api/v1/doohs/{id} with non-existent ID"""
     data = {'name': 'newname'}
-    response = client.put('/api/v1/doohs/9999', json=data)
+    response = client.put('/api/v1/doohs/9999', json=data, headers=auth_headers)
     assert response.status_code == 404
 
 
-def test_delete_dooh(client, db):
+def test_delete_dooh(client, db, auth_headers):
     """Test DELETE /api/v1/doohs/{id}"""
     user = create_user(db)
     dooh = create_dooh(db, creator=user, name='To Delete')
 
-    response = client.delete(f'/api/v1/doohs/{dooh.id}')
+    response = client.delete(f'/api/v1/doohs/{dooh.id}', headers=auth_headers)
     assert response.status_code == 200
     assert 'message' in response.json
 
@@ -134,7 +134,7 @@ def test_delete_dooh(client, db):
     assert response.status_code == 404
 
 
-def test_delete_dooh_not_found(client, db):
+def test_delete_dooh_not_found(client, db, auth_headers):
     """Test DELETE /api/v1/doohs/{id} with non-existent ID"""
-    response = client.delete('/api/v1/doohs/9999')
+    response = client.delete('/api/v1/doohs/9999', headers=auth_headers)
     assert response.status_code == 404

@@ -11,6 +11,7 @@ import random
 from sqlalchemy import insert
 from database import SessionLocal
 from models import User, UserRole, Dooh, Campaign, campaign_dooh_association
+from auth import hash_password
 
 fake = Faker('fr_FR')  # French locale for more localized data
 
@@ -30,13 +31,29 @@ def create_users(db, count=10):
     print(f"👥 Creating {count} users...")
     users = []
 
-    for i in range(count):
+    # Create default admin user
+    admin_user = User(
+        pseudo='admin',
+        email='admin@dooh.com',
+        password_hash=hash_password('admin123'),
+        role=UserRole.ADMIN,
+        last_connexion_date=None,
+        created_at=fake.date_time_between(start_date='-1y', end_date='-30d'),
+    )
+    admin_user.updated_at = admin_user.created_at
+    db.add(admin_user)
+    users.append(admin_user)
+
+    # Create random users
+    for i in range(count - 1):
         # Mix of admins and regular users
-        role = UserRole.ADMIN if i < 2 else UserRole.USER
+        role = UserRole.ADMIN if i == 0 else UserRole.USER
+        password = 'admin123' if role == UserRole.ADMIN else 'user123'
 
         user = User(
             pseudo=fake.user_name() + str(random.randint(100, 999)),
             email=fake.email(),
+            password_hash=hash_password(password),
             role=role,
             last_connexion_date=fake.date_time_between(start_date='-30d', end_date='now') if random.random() > 0.3 else None,
             created_at=fake.date_time_between(start_date='-1y', end_date='-30d'),
@@ -48,6 +65,7 @@ def create_users(db, count=10):
 
     db.commit()
     print(f"✅ Created {len(users)} users (including {sum(1 for u in users if u.role == UserRole.ADMIN)} admins)")
+    print(f"   📧 Default admin: admin@dooh.com / admin123")
     return users
 
 
