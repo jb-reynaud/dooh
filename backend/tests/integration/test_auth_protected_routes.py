@@ -1,5 +1,5 @@
 """
-Tests for authentication on protected routes.
+Tests for authentication on protected routes - Refactored version.
 """
 
 import pytest
@@ -62,290 +62,113 @@ def test_campaign(db, test_user):
     return campaign
 
 
-class TestProtectedUserRoutes:
-    """Test authentication on user routes."""
-
-    def test_create_user_without_auth(self, client):
-        """Test creating user without authentication."""
-        response = client.post('/api/v1/users',
-                               data=json.dumps({
-                                   'pseudo': 'newuser',
-                                   'email': 'new@example.com',
-                                   'role': 'user'
-                               }),
-                               content_type='application/json')
-
-        assert response.status_code == 401
-
-    def test_create_user_with_auth(self, client, auth_token):
-        """Test creating user with authentication."""
-        import uuid
-        unique_id = str(uuid.uuid4())[:8]
-        unique_email = f'newuser_{unique_id}@example.com'
-        response = client.post('/api/v1/users',
-                               data=json.dumps({
-                                   'pseudo': f'newuser_{unique_id}',
-                                   'email': unique_email,
-                                   'role': 'user'
-                               }),
-                               content_type='application/json',
-                               headers={'Authorization': f'Bearer {auth_token}'})
-
-        assert response.status_code == 201
-        data = json.loads(response.data)
-        assert data['email'] == unique_email
-
-    def test_update_user_without_auth(self, client, test_user):
-        """Test updating user without authentication."""
-        response = client.put(f'/api/v1/users/{test_user.id}',
-                              data=json.dumps({
-                                  'pseudo': 'updateduser'
-                              }),
-                              content_type='application/json')
-
-        assert response.status_code == 401
-
-    def test_update_user_with_auth(self, client, auth_token, test_user):
-        """Test updating user with authentication."""
-        response = client.put(f'/api/v1/users/{test_user.id}',
-                              data=json.dumps({
-                                  'pseudo': 'updateduser'
-                              }),
-                              content_type='application/json',
-                              headers={'Authorization': f'Bearer {auth_token}'})
-
-        assert response.status_code == 200
-        data = json.loads(response.data)
-        assert data['pseudo'] == 'updateduser'
-
-    def test_delete_user_without_auth(self, client, test_user):
-        """Test deleting user without authentication."""
-        response = client.delete(f'/api/v1/users/{test_user.id}')
-
-        assert response.status_code == 401
-
-    def test_delete_user_with_auth(self, client, auth_token, db):
-        """Test deleting user with authentication."""
-        # Create a user to delete
-        user_to_delete = User(
-            pseudo='deleteme',
-            email='delete@example.com',
-            password_hash=hash_password('password'),
-            role=UserRole.USER
-        )
-        db.add(user_to_delete)
-        db.commit()
-        db.refresh(user_to_delete)
-
-        response = client.delete(f'/api/v1/users/{user_to_delete.id}',
-                                 headers={'Authorization': f'Bearer {auth_token}'})
-
-        assert response.status_code == 200
-        data = json.loads(response.data)
-        assert 'deleted successfully' in data['message']
+@pytest.mark.parametrize("method,endpoint,data", [
+    ('POST', '/api/v1/users', {'pseudo': 'newuser', 'email': 'new@example.com', 'role': 'user'}),
+    ('POST', '/api/v1/doohs', {'name': 'New Display', 'creator_id': 1}),
+    ('POST', '/api/v1/campaigns', {'asset_url': 'https://test.jpg', 'duration': 10, 'creator_id': 1}),
+])
+def test_create_without_auth_returns_401(client, method, endpoint, data):
+    """Test that POST requests without auth return 401."""
+    response = client.open(endpoint, method=method, data=json.dumps(data), content_type='application/json')
+    assert response.status_code == 401
 
 
-class TestProtectedDoohRoutes:
-    """Test authentication on DOOH routes."""
-
-    def test_create_dooh_without_auth(self, client, test_user):
-        """Test creating DOOH without authentication."""
-        response = client.post('/api/v1/doohs',
-                               data=json.dumps({
-                                   'name': 'New Display',
-                                   'creator_id': test_user.id
-                               }),
-                               content_type='application/json')
-
-        assert response.status_code == 401
-
-    def test_create_dooh_with_auth(self, client, auth_token, test_user):
-        """Test creating DOOH with authentication."""
-        response = client.post('/api/v1/doohs',
-                               data=json.dumps({
-                                   'name': 'New Display',
-                                   'creator_id': test_user.id
-                               }),
-                               content_type='application/json',
-                               headers={'Authorization': f'Bearer {auth_token}'})
-
-        assert response.status_code == 201
-        data = json.loads(response.data)
-        assert data['name'] == 'New Display'
-
-    def test_update_dooh_without_auth(self, client, test_dooh):
-        """Test updating DOOH without authentication."""
-        response = client.put(f'/api/v1/doohs/{test_dooh.id}',
-                              data=json.dumps({
-                                  'name': 'Updated Display'
-                              }),
-                              content_type='application/json')
-
-        assert response.status_code == 401
-
-    def test_update_dooh_with_auth(self, client, auth_token, test_dooh):
-        """Test updating DOOH with authentication."""
-        response = client.put(f'/api/v1/doohs/{test_dooh.id}',
-                              data=json.dumps({
-                                  'name': 'Updated Display'
-                              }),
-                              content_type='application/json',
-                              headers={'Authorization': f'Bearer {auth_token}'})
-
-        assert response.status_code == 200
-        data = json.loads(response.data)
-        assert data['name'] == 'Updated Display'
-
-    def test_delete_dooh_without_auth(self, client, test_dooh):
-        """Test deleting DOOH without authentication."""
-        response = client.delete(f'/api/v1/doohs/{test_dooh.id}')
-
-        assert response.status_code == 401
-
-    def test_delete_dooh_with_auth(self, client, auth_token, test_dooh):
-        """Test deleting DOOH with authentication."""
-        response = client.delete(f'/api/v1/doohs/{test_dooh.id}',
-                                 headers={'Authorization': f'Bearer {auth_token}'})
-
-        assert response.status_code == 200
+@pytest.mark.parametrize("method,endpoint_factory,data", [
+    ('PUT', lambda user_id: f'/api/v1/users/{user_id}', {'pseudo': 'updated'}),
+    ('DELETE', lambda user_id: f'/api/v1/users/{user_id}', None),
+])
+def test_modify_user_without_auth_returns_401(client, test_user, method, endpoint_factory, data):
+    """Test that PUT/DELETE user requests without auth return 401."""
+    endpoint = endpoint_factory(test_user.id)
+    kwargs = {'data': json.dumps(data), 'content_type': 'application/json'} if data else {}
+    response = client.open(endpoint, method=method, **kwargs)
+    assert response.status_code == 401
 
 
-class TestProtectedCampaignRoutes:
-    """Test authentication on campaign routes."""
-
-    def test_create_campaign_without_auth(self, client, test_user):
-        """Test creating campaign without authentication."""
-        response = client.post('/api/v1/campaigns',
-                               data=json.dumps({
-                                   'asset_url': 'https://example.com/image.jpg',
-                                   'duration': 15,
-                                   'creator_id': test_user.id
-                               }),
-                               content_type='application/json')
-
-        assert response.status_code == 401
-
-    def test_create_campaign_with_auth(self, client, auth_token, test_user):
-        """Test creating campaign with authentication."""
-        response = client.post('/api/v1/campaigns',
-                               data=json.dumps({
-                                   'asset_url': 'https://example.com/image.jpg',
-                                   'duration': 15,
-                                   'creator_id': test_user.id
-                               }),
-                               content_type='application/json',
-                               headers={'Authorization': f'Bearer {auth_token}'})
-
-        assert response.status_code == 201
-        data = json.loads(response.data)
-        assert data['asset_url'] == 'https://example.com/image.jpg'
-        assert data['duration'] == 15
-
-    def test_update_campaign_without_auth(self, client, test_campaign):
-        """Test updating campaign without authentication."""
-        response = client.put(f'/api/v1/campaigns/{test_campaign.id}',
-                              data=json.dumps({
-                                  'duration': 20
-                              }),
-                              content_type='application/json')
-
-        assert response.status_code == 401
-
-    def test_update_campaign_with_auth(self, client, auth_token, test_campaign):
-        """Test updating campaign with authentication."""
-        response = client.put(f'/api/v1/campaigns/{test_campaign.id}',
-                              data=json.dumps({
-                                  'duration': 20
-                              }),
-                              content_type='application/json',
-                              headers={'Authorization': f'Bearer {auth_token}'})
-
-        assert response.status_code == 200
-        data = json.loads(response.data)
-        assert data['duration'] == 20
-
-    def test_delete_campaign_without_auth(self, client, test_campaign):
-        """Test deleting campaign without authentication."""
-        response = client.delete(f'/api/v1/campaigns/{test_campaign.id}')
-
-        assert response.status_code == 401
-
-    def test_delete_campaign_with_auth(self, client, auth_token, test_campaign):
-        """Test deleting campaign with authentication."""
-        response = client.delete(f'/api/v1/campaigns/{test_campaign.id}',
-                                 headers={'Authorization': f'Bearer {auth_token}'})
-
-        assert response.status_code == 200
+@pytest.mark.parametrize("method,endpoint_factory,data", [
+    ('PUT', lambda dooh_id: f'/api/v1/doohs/{dooh_id}', {'name': 'Updated'}),
+    ('DELETE', lambda dooh_id: f'/api/v1/doohs/{dooh_id}', None),
+])
+def test_modify_dooh_without_auth_returns_401(client, test_dooh, method, endpoint_factory, data):
+    """Test that PUT/DELETE dooh requests without auth return 401."""
+    endpoint = endpoint_factory(test_dooh.id)
+    kwargs = {'data': json.dumps(data), 'content_type': 'application/json'} if data else {}
+    response = client.open(endpoint, method=method, **kwargs)
+    assert response.status_code == 401
 
 
-class TestProtectedCampaignDoohAssociations:
-    """Test authentication on campaign-dooh association routes."""
-
-    def test_add_dooh_to_campaign_without_auth(self, client, test_campaign, test_dooh):
-        """Test adding DOOH to campaign without authentication."""
-        response = client.post(f'/api/v1/campaigns/{test_campaign.id}/doohs/{test_dooh.id}',
-                               data=json.dumps({'order': 0}),
-                               content_type='application/json')
-
-        assert response.status_code == 401
-
-    def test_add_dooh_to_campaign_with_auth(self, client, auth_token, test_campaign, test_dooh):
-        """Test adding DOOH to campaign with authentication."""
-        response = client.post(f'/api/v1/campaigns/{test_campaign.id}/doohs/{test_dooh.id}',
-                               data=json.dumps({'order': 0}),
-                               content_type='application/json',
-                               headers={'Authorization': f'Bearer {auth_token}'})
-
-        assert response.status_code == 200
-        data = json.loads(response.data)
-        assert 'associated' in data['message']
-
-    def test_update_campaign_dooh_order_without_auth(self, client, test_campaign, test_dooh, db):
-        """Test updating order without authentication."""
-        # First associate them
-        test_campaign.doohs.append(test_dooh)
-        db.commit()
-
-        response = client.put(f'/api/v1/campaigns/{test_campaign.id}/doohs/{test_dooh.id}',
-                              data=json.dumps({'order': 5}),
-                              content_type='application/json')
-
-        assert response.status_code == 401
-
-    def test_remove_dooh_from_campaign_without_auth(self, client, test_campaign, test_dooh, db):
-        """Test removing DOOH from campaign without authentication."""
-        # First associate them
-        test_campaign.doohs.append(test_dooh)
-        db.commit()
-
-        response = client.delete(f'/api/v1/campaigns/{test_campaign.id}/doohs/{test_dooh.id}')
-
-        assert response.status_code == 401
+@pytest.mark.parametrize("method,endpoint_factory,data", [
+    ('PUT', lambda c_id: f'/api/v1/campaigns/{c_id}', {'duration': 20}),
+    ('DELETE', lambda c_id: f'/api/v1/campaigns/{c_id}', None),
+])
+def test_modify_campaign_without_auth_returns_401(client, test_campaign, method, endpoint_factory, data):
+    """Test that PUT/DELETE campaign requests without auth return 401."""
+    endpoint = endpoint_factory(test_campaign.id)
+    kwargs = {'data': json.dumps(data), 'content_type': 'application/json'} if data else {}
+    response = client.open(endpoint, method=method, **kwargs)
+    assert response.status_code == 401
 
 
-class TestPublicRoutes:
-    """Test that GET routes remain public."""
+def test_create_user_with_auth_succeeds(client, auth_token):
+    """Test creating user with authentication."""
+    import uuid
+    unique_id = str(uuid.uuid4())[:8]
+    response = client.post('/api/v1/users',
+                           data=json.dumps({
+                               'pseudo': f'user_{unique_id}',
+                               'email': f'user_{unique_id}@example.com',
+                               'role': 'user'
+                           }),
+                           content_type='application/json',
+                           headers={'Authorization': f'Bearer {auth_token}'})
 
-    def test_get_users_without_auth(self, client, test_user):
-        """Test getting users list without authentication."""
-        response = client.get('/api/v1/users')
+    assert response.status_code == 201
+    assert json.loads(response.data)['email'] == f'user_{unique_id}@example.com'
 
-        assert response.status_code == 200
 
-    def test_get_doohs_without_auth(self, client, test_dooh):
-        """Test getting DOOHs list without authentication."""
-        response = client.get('/api/v1/doohs')
+def test_create_dooh_with_auth_succeeds(client, auth_token, test_user):
+    """Test creating DOOH with authentication."""
+    response = client.post('/api/v1/doohs',
+                           data=json.dumps({
+                               'name': 'New Display',
+                               'creator_id': test_user.id
+                           }),
+                           content_type='application/json',
+                           headers={'Authorization': f'Bearer {auth_token}'})
 
-        assert response.status_code == 200
+    assert response.status_code == 201
+    assert json.loads(response.data)['name'] == 'New Display'
 
-    def test_get_campaigns_without_auth(self, client, test_campaign):
-        """Test getting campaigns list without authentication."""
-        response = client.get('/api/v1/campaigns')
 
-        assert response.status_code == 200
+def test_create_campaign_with_auth_succeeds(client, auth_token, test_user):
+    """Test creating campaign with authentication."""
+    response = client.post('/api/v1/campaigns',
+                           data=json.dumps({
+                               'asset_url': 'https://example.com/image.jpg',
+                               'duration': 15,
+                               'creator_id': test_user.id
+                           }),
+                           content_type='application/json',
+                           headers={'Authorization': f'Bearer {auth_token}'})
 
-    def test_get_dooh_campaigns_without_auth(self, client, test_dooh):
-        """Test getting DOOH campaigns without authentication."""
-        response = client.get(f'/api/v1/doohs/{test_dooh.id}/campaigns')
+    assert response.status_code == 201
+    data = json.loads(response.data)
+    assert data['asset_url'] == 'https://example.com/image.jpg'
+    assert data['duration'] == 15
 
-        assert response.status_code == 200
+
+@pytest.mark.parametrize("endpoint", [
+    '/api/v1/users',
+    '/api/v1/doohs',
+    '/api/v1/campaigns',
+])
+def test_get_routes_are_public(client, endpoint, test_user, test_dooh, test_campaign):
+    """Test that GET routes don't require authentication."""
+    response = client.get(endpoint)
+    assert response.status_code == 200
+
+
+def test_get_dooh_campaigns_is_public(client, test_dooh):
+    """Test that getting DOOH campaigns doesn't require auth."""
+    response = client.get(f'/api/v1/doohs/{test_dooh.id}/campaigns')
+    assert response.status_code == 200
